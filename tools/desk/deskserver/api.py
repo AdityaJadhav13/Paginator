@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import __version__, bundle, docx, editing, images
+from .clients import client_info
 from . import messages as M
 from .messages import annotate
 from .store import AD_BUSY, decorate, parse_pages
@@ -185,8 +186,12 @@ class Api:
                        "in place (PAGEINATOR_ICC).")
         else:
             message = "Ready."
+        try:
+            client = client_info(self.desk.home)       # the paper this home belongs to (the papers list), if any
+        except DeskError:
+            client = None
         return {"version": __version__, "engine_ok": engine_ok, "config_ok": config_ok, "home": str(self.desk.home),
-                "cores": os.cpu_count() or 1, "message": message, "icc_ok": icc_ok}
+                "cores": os.cpu_count() or 1, "message": message, "icc_ok": icc_ok, "client": client}
 
     def setup(self, req: Request) -> dict:
         dataset = req.json().get("dataset")

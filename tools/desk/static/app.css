@@ -633,6 +633,23 @@ fieldset.preview-zoom {
   white-space: nowrap;
 }
 
+.client {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-left: 10px;
+  border-left: 1px solid var(--pg-border);
+}
+
+.client-name {
+  font-weight: 650;
+}
+
+.client-back {
+  color: var(--pg-accent);
+  font-size: 13px;
+}
+
 .wordmark {
   font-family: var(--pg-font-serif);
   font-size: 23px;

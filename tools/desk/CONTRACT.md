@@ -243,7 +243,7 @@ Medians measured on the paper's own printed pages (one front, `pages − 2` insi
 | Method | Path | Body → Result |
 |---|---|---|
 | GET | `/` , `/static/<file>` | the UI |
-| GET | `/api/status` | `{"version", "engine_ok", "config_ok", "home", "cores", "message"}` |
+| GET | `/api/status` | `{"version", "engine_ok", "config_ok", "home", "cores", "message", "icc_ok", "client"}`; `client` is `{"name", "name_mr", "lobby"}` from the home's `client.json` (the papers list, README "Several papers"), or null |
 | GET | `/api/plan?pages=8&back_ads=1` | the engine's `plan` result (cached) |
 | GET | `/api/samples` | the engine's `samples` result (cached) |
 | GET | `/api/editions` | `{"editions": [{"id", "date", "pages", "articles", "words", "photos", "last_run": {...}|null}]}` |

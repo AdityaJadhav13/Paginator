@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Papers — Pageinator Desk</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317202A'/%3E%3Cpath d='M9 7h9.5a6.5 6.5 0 0 1 0 13H13v5H9z M13 11v5h5.5a2.5 2.5 0 0 0 0-5z' fill='%23F7F6F3' fill-rule='evenodd'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/static/clients.css" />
+    <script type="module" src="/static/clients.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <span class="wordmark" data-t="app.name"></span>
+        <span class="tag" data-t="app.tag"></span>
+      </div>
+      <fieldset class="lang">
+        <legend class="sr-only" data-t="lang.legend"></legend>
+        <label><input type="radio" name="lang" value="en" checked /> <span lang="en">English</span></label>
+        <label><input type="radio" name="lang" value="mr" /> <span lang="mr">मराठी</span></label>
+      </fieldset>
+    </header>
+
+    <main class="wrap">
+      <h1 data-t="list.title"></h1>
+      <p class="lead" data-t="list.lead"></p>
+      <p class="notice" id="notice" role="status" aria-live="polite" hidden></p>
+      <ul class="papers" id="papers" aria-busy="true"></ul>
+
+      <section class="add">
+        <h2 data-t="add.title"></h2>
+        <form id="add-form" novalidate>
+          <label>
+            <span data-t="add.name"></span>
+            <input id="add-name" name="name" maxlength="80" required autocomplete="off" />
+          </label>
+          <label>
+            <span data-t="add.nameMr"></span>
+            <input id="add-name-mr" name="name_mr" maxlength="80" lang="mr" autocomplete="off" />
+          </label>
+          <button type="submit" class="btn primary" data-t="add.submit"></button>
+        </form>
+        <p class="hint" data-t="add.hint"></p>
+      </section>
+    </main>
+  </body>
+</html>
