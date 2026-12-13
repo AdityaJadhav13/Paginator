@@ -12,6 +12,7 @@ paper, `~/PageinatorPrivate/desk`) is listed where it is, never moved.
 """
 from __future__ import annotations
 
+import fcntl
 import http.client
 import json
 import os
@@ -34,7 +35,7 @@ CLIENT_FILE = "client.json"                    # inside each paper's desk home: 
 LOCK_NAME = ".desk.lock"                       # written by the Desk itself (app.py): "<pid> <port>"
 LOG_NAME = "desk-server.log"
 DEFAULT_ROOT = "~/PageinatorPrivate/clients"
-OWN_HOME = "~/PageinatorPrivate/desk"          # the owner's own paper, from before the papers list existed
+OWN_HOME = os.environ.get("PAGEINATOR_DESK_HOME") or "~/PageinatorPrivate/desk"   # the owner's own paper (as start-desk.sh)
 FIRST_PORT = 8801
 LAST_PORT = 8899
 NAME_LIMIT = 80
@@ -77,16 +78,33 @@ def _pid_alive(pid: int) -> bool:
     return True
 
 
+def _home_free(home: Path) -> bool:
+    """Whether no Desk holds this home's lock now (a Desk that has exited has let go of it, even before its parent
+    collects it). Taken and given back at once, only while waiting for a Desk that was asked to stop."""
+    try:
+        fd = os.open(home / LOCK_NAME, os.O_RDONLY)
+    except OSError:
+        return True
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return False
+    finally:
+        os.close(fd)                                # closing gives the lock back
+    return True
+
+
 class Clients:
     """The papers list and their Desks. `launch` starts a Desk (tests replace it); everything is checked first."""
 
     def __init__(self, root: str | Path, *, repo_root: Path, lobby_url: str = "",
                  launch: Callable[[list[str], Path, dict], int] | None = None, start_wait: float = START_WAIT_S,
                  own_home: str | Path | None = OWN_HOME):
-        self.root = ensure_dir(Path(root).expanduser().resolve())
+        self.root = Path(root).expanduser().resolve()
         self.repo_root = Path(repo_root).resolve()
-        if self.root == self.repo_root or self.repo_root in self.root.parents:
+        if self.root == self.repo_root or self.repo_root in self.root.parents:   # checked before anything is made
             raise DeskError(400, "The papers folder must be outside the repository: it holds the papers' own work.")
+        ensure_dir(self.root)
         self.lobby_url = lobby_url
         self.launch = launch or self._launch
         self.start_wait = start_wait
@@ -119,11 +137,13 @@ class Clients:
 
     def list(self) -> list[dict]:
         with self.lock:
-            return [self._view(c) for c in self._read()]
+            clients = self._read()
+        return [self._view(c) for c in clients]        # each Desk is asked outside the lock: the list stays usable
 
     def get(self, cid: str) -> dict:
         with self.lock:
-            return self._view(self._find(self._read(), cid))
+            c = self._find(self._read(), cid)
+        return self._view(c)
 
     @staticmethod
     def _find(clients: list[dict], cid: str) -> dict:
@@ -135,10 +155,11 @@ class Clients:
     def _view(self, c: dict) -> dict:
         home = Path(c["home"])
         running = self._running(c)
+        port = running[1] if running else c["port"]     # a Desk of this home started elsewhere (start-desk.sh: 8765)
         return {"id": c["id"], "name": c.get("name", ""), "name_mr": c.get("name_mr", ""), "home": str(home),
-                "port": c["port"], "created": c.get("created", ""),
+                "port": port, "created": c.get("created", ""),
                 "set_up": (home / "config.json").is_file(), "home_found": home.is_dir(),
-                "running": running is not None, "url": f"http://127.0.0.1:{c['port']}/"}
+                "running": running is not None, "url": f"http://127.0.0.1:{port}/"}
 
     @staticmethod
     def _names(fields: dict) -> tuple[str, str]:
@@ -216,20 +237,26 @@ class Clients:
 
     # ------------------------------------------------------------------------------------------- their Desks
 
-    def _running(self, c: dict) -> int | None:
-        """The pid of the Desk serving this paper's home on its port, or None. The Desk writes "<pid> <port>" into
-        its home's lock file; it counts only when that process lives and a Desk of this very home answers there."""
+    def _reap(self) -> None:
+        """Collects the Desks this list started that have ended (no zombies left behind)."""
+        self.children = [p for p in self.children if p.poll() is None]
+
+    def _running(self, c: dict) -> tuple[int, int] | None:
+        """(pid, port) of the Desk serving this paper's home, or None. The Desk writes "<pid> <port>" into its home's
+        lock file; it counts only when that process lives and a Desk of this very home answers on that port (its own
+        port in the list, or another one when the Desk was started some other way, such as start-desk.sh)."""
+        self._reap()
         try:
             pid_s, port_s = (Path(c["home"]) / LOCK_NAME).read_text("ascii").split()[:2]
             pid, port = int(pid_s), int(port_s)
         except (OSError, ValueError, UnicodeDecodeError):
             return None
-        if port != c["port"] or not _pid_alive(pid):
+        if not 1 <= port <= 65535 or not _pid_alive(pid):
             return None
         status = desk_answers(port)
         if not status or Path(str(status.get("home", ""))).resolve() != Path(c["home"]).resolve():
             return None
-        return pid
+        return pid, port
 
     def open(self, cid: str) -> dict:
         """Starts the paper's Desk if it is not running (and waits until it answers) → the paper, with its url."""
@@ -258,17 +285,25 @@ class Clients:
         """Asks the paper's Desk to stop (SIGTERM: it stops its runs cleanly) and waits for it."""
         with self.lock:
             c = self._find(self._read(), cid)
-            pid = self._running(c)
-            if pid is None:
-                return self._view(c)
-            try:
-                os.kill(pid, signal.SIGTERM)
-            except ProcessLookupError:
-                return self._view(c)
-            deadline = time.monotonic() + 15.0
-            while time.monotonic() < deadline and _pid_alive(pid) and desk_answers(c["port"], 0.5) is not None:
-                time.sleep(0.2)
+            running = self._running(c)
+        if running is None:
             return self._view(c)
+        pid = running[0]
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            return self._view(c)
+        # the Desk stops answering first and lets go of its home only when its runs have ended and it exits: wait
+        # for the process itself, so that an Open right after starts a Desk that can claim the home
+        deadline = time.monotonic() + 30.0
+        while time.monotonic() < deadline:
+            self._reap()
+            if not _pid_alive(pid) or _home_free(Path(c["home"])):
+                break
+            time.sleep(0.2)
+        else:
+            raise DeskError(409, "This paper's Desk is still finishing its work. Try again in a moment.")
+        return self._view(c)
 
     def _launch(self, cmd: list[str], home: Path, env: dict) -> int:
         if not os.access(cmd[0], os.X_OK):
@@ -279,7 +314,8 @@ class Clients:
                                     stderr=fd, start_new_session=True)  # keeps running when the papers list stops
         finally:
             os.close(fd)
-        self.children = [p for p in self.children if p.poll() is None] + [proc]
+        self._reap()
+        self.children.append(proc)
         return proc.pid
 
 

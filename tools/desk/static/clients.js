@@ -169,8 +169,9 @@ async function load() {
 }
 
 async function open(p) {
-  // the paper's Desk opens in its own tab: a tab opened before the await keeps the browser's pop-up permission
-  const tab = window.open("about:blank", `pageinator-${p.id}`);
+  // the paper's Desk opens in a new tab (never one already showing it, which would lose its state); a tab opened
+  // before the await keeps the browser's pop-up permission
+  const tab = window.open("about:blank", "_blank");
   busy.add(p.id);
   render();
   try {

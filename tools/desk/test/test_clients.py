@@ -10,9 +10,11 @@ import http.client
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -147,6 +149,7 @@ class ListTests(Base):
     def test_root_outside_repository(self):
         with self.assertRaises(DeskError):
             Clients(REPO / "tools" / "papers-test", repo_root=REPO, own_home=None)
+        self.assertFalse((REPO / "tools" / "papers-test").exists())   # refused before anything is made
 
     def test_damaged_list_is_never_replaced(self):
         self.root.mkdir(parents=True)
@@ -212,6 +215,33 @@ class RealDeskTests(Base):
         finally:
             stopped = c.stop(a["id"])
         self.assertFalse(stopped["running"])
+        self.assertTrue(c.open(a["id"])["running"])               # Close then Open at once: the home is free
+        self.assertFalse(c.stop(a["id"])["running"])
+
+
+    def test_desk_started_elsewhere_is_found(self):
+        """The owner's paper opened with start-desk.sh (another port): shown open, at that port, and never started
+        twice."""
+        own = self.tmp / "desk"
+        own.mkdir()
+        write_json(own / "config.json", {"schema": "pageinator.desk.config/1"})
+        c = self.clients(own_home=own)
+        cid = c.list()[0]["id"]
+        port = free_port()
+        proc = subprocess.Popen([sys.executable, str(REPO / "tools/desk/server.py"), "--home", str(own), "--port",
+                                 str(port)], cwd=REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(proc.wait, 20)
+        self.addCleanup(proc.terminate)
+        for _ in range(100):
+            if c.get(cid)["running"]:
+                break
+            time.sleep(0.1)
+        got = c.open(cid)                                          # no_launch: nothing new may start
+        self.assertTrue(got["running"])
+        self.assertEqual(got["url"], f"http://127.0.0.1:{port}/")
+        c.stop(cid)
+        self.assertIsNotNone(proc.poll())                          # it has exited (the home is free again)
+        self.assertFalse(c.get(cid)["running"])
 
 
 class StatusTests(Base):
@@ -275,6 +305,9 @@ class LobbyTests(Base):
         self.assertEqual([p["name"] for p in json.loads(raw)["clients"]], ["Lok Awaaz"])
         res, raw = self.call("PUT", "/api/clients/lok-awaaz", {"name": "Lok Awaaz Daily"})
         self.assertEqual(json.loads(raw)["name"], "Lok Awaaz Daily")
+        res, raw = self.call("POST", "/api/clients", {"name": "Elsewhere", "home": str(self.tmp / "chosen")})
+        self.assertEqual(res.status, 201)
+        self.assertFalse((self.tmp / "chosen").exists())          # a page never chooses where a paper's files go
         res, raw = self.call("POST", "/api/clients", {"name": ""})
         self.assertEqual(res.status, 400)
         self.assertIn("name", json.loads(raw)["error"])

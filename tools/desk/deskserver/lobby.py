@@ -174,7 +174,10 @@ class LobbyHandler(BaseHTTPRequestHandler):
         self._json(200, {"clients": self.server.clients.list(), "root": str(self.server.clients.root)})
 
     def r_create(self, body: Any) -> int:
-        self._json(201, self.server.clients.create(body))
+        if not isinstance(body, dict):
+            raise DeskError(400, "Send the paper as a JSON object.")
+        fields = {k: body.get(k) for k in ("name", "name_mr")}   # a page never chooses where a paper's files go
+        self._json(201, self.server.clients.create(fields))
         return 201
 
     def r_rename(self, body: Any, cid: str) -> None:
