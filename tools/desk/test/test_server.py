@@ -822,7 +822,8 @@ class SetupFlow(DeskCase):
 
     def test_status_plan_and_setup(self):
         st = self.call("GET", "/api/status").json()
-        self.assertEqual(set(st) - {"icc_ok"}, {"version", "engine_ok", "config_ok", "home", "cores", "message"})
+        self.assertEqual(set(st) - {"icc_ok"}, {"version", "engine_ok", "config_ok", "home", "cores", "message", "client"})
+        self.assertIsNone(st["client"])                            # a home that is not in the papers list
         self.assertTrue(st["engine_ok"])
         self.assertFalse(st["config_ok"])
         self.assertIn("setup", st["message"])

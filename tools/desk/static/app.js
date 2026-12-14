@@ -931,7 +931,30 @@ async function refreshStatus() {
   state.statusTimer = setTimeout(refreshStatus, ok ? STATUS_MS : 5000);
 }
 
+/** The paper this Desk belongs to (the papers list): its name in the top bar and the title, and a way back. */
+function clientName() {
+  const c = state.status && isObj(state.status.client) ? state.status.client : null;
+  if (!c || !str(c.name)) return "";
+  return lang() === "mr" && str(c.name_mr) ? str(c.name_mr) : str(c.name);
+}
+
+function renderClient() {
+  const c = state.status && isObj(state.status.client) ? state.status.client : null;
+  const name = clientName();
+  const box = $("#client");
+  box.hidden = !name;
+  setText($("#client-name"), name);
+  if (langFor(name)) $("#client-name").lang = langFor(name);
+  else $("#client-name").removeAttribute("lang");
+  const back = $("#client-back");
+  const lobby = c && /^http:\/\/127\.0\.0\.1:\d{1,5}\/$/.test(str(c.lobby)) ? str(c.lobby) : "";
+  back.hidden = !lobby;
+  if (lobby) back.href = lobby;
+  updateTitle();
+}
+
 function renderStatus() {
+  renderClient();
   const s = state.status;
   let kind = "unknown";
   let label = t("engine.checking");
@@ -1415,6 +1438,8 @@ function updateTitle() {
       title = t("title.running", { done, total: pages.length || editionPages(), title });
     }
   }
+  const paper = clientName();
+  if (paper) title = `${paper} · ${title}`;
   if (document.title !== title) document.title = title;
 }
 

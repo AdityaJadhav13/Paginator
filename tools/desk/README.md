@@ -26,6 +26,31 @@ The first time, the Desk sets itself up from the private dataset (it chooses the
 what a page usually holds). Everything it stores lives in `~/PageinatorPrivate/desk` (`PAGEINATOR_DESK_HOME`),
 never in this repository.
 
+## Several papers (the papers list)
+
+The Desk can serve several newspapers, each kept apart: **one Desk per paper**, each with its own desk home (its style,
+fonts, editions and delivered files) and its own server on its own `127.0.0.1` port. A browser tab of one paper can
+never change another paper's work, because each port is its own web origin.
+
+```sh
+tools/desk/start-papers.sh        # starts the papers list and opens http://127.0.0.1:8760 in the browser
+```
+
+- **The list** shows every paper, whether its Desk is open, and whether its style is set up yet. **Open** starts that
+  paper's Desk (if it is not running) and opens it in its own tab; **Close** stops it (a running layout stops too);
+  **Rename** changes its English and Marathi names. **Add a paper** makes a new, empty one.
+- **Where papers live:** the list is `~/PageinatorPrivate/clients/clients.json` (`PAGEINATOR_CLIENTS_HOME`), and a new
+  paper's home is `~/PageinatorPrivate/clients/<id>/desk`. Nothing goes into the repository. Papers are never deleted
+  from the list's page.
+- **Your own paper first:** the first time the list starts, an existing desk home at `~/PageinatorPrivate/desk` (set up,
+  with its `config.json`) becomes the first paper, "My paper", **where it is**: nothing in it is moved or changed except a
+  small `client.json` with the paper's name. Rename it in the list. `start-desk.sh` still opens it directly, as before.
+- **In the Desk,** the paper's name stands in the top bar and the window title, with **All papers** back to the list.
+- **A new paper starts without a style.** Its Desk opens and shows that it is not set up. Learning a paper's style
+  from its past pages (page size, columns, masthead, fonts, page templates) is the next stage of the work.
+- Each paper's Desk writes its server log to `desk-server.log` in its home. The papers list itself only starts and
+  stops Desks: closing the list leaves the papers' Desks running.
+
 ## What it does
 
 1. **Edition:** date, 4/8/16 pages, whether the back page carries ads, volume/issue/price for the front-page folio.
@@ -155,6 +180,7 @@ in the language chosen by their code (`engine/messages.json`); those that have n
 |---|---|---|
 | UI | browser | `static/` |
 | Server | `experiments/phase0/pdfx1/.venv` (Pillow + littleCMS, pypdfium2, pikepdf) | `server.py`, `deskserver/` |
+| Papers list | the server's environment | `clients.py`, `deskserver/clients.py`, `deskserver/lobby.py`, `static/clients.*` |
 | Engine | `tools/oracle/v0/.venv` (the frozen oracle environment) | `engine/` |
 
 The contract between them is in [`CONTRACT.md`](CONTRACT.md).
@@ -163,7 +189,7 @@ The contract between them is in [`CONTRACT.md`](CONTRACT.md).
 
 `pnpm run test:desk` runs the three suites from the repository root, and CI's `desk` job runs the same three commands.
 The tests use fictional data only and need nothing from `~/PageinatorPrivate`.
-- `experiments/phase0/pdfx1/.venv/bin/python -B -m unittest tools/desk/test/test_server.py tools/desk/test/test_docx.py tools/desk/test/test_messages.py tools/desk/test/test_bundle.py`
+- `experiments/phase0/pdfx1/.venv/bin/python -B -m unittest tools/desk/test/test_server.py tools/desk/test/test_docx.py tools/desk/test/test_messages.py tools/desk/test/test_bundle.py tools/desk/test/test_clients.py`
 - `tools/oracle/v0/.venv/bin/python -B -m unittest tools/desk/test/test_engine.py`
 - `node --test tools/desk/test/*.mjs`: the page editor's ruler and zoom arithmetic (`test_editor_view.mjs`), the main
   screen's words in English and Marathi (`test_strings.mjs`), and the paste preview read as the server reads it

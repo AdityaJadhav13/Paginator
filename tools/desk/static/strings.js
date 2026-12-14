@@ -27,6 +27,7 @@ const TABLE = {
   // ---- the frame: top bar, language, steps
   "app.name": ["Pageinator Desk", "Pageinator Desk", SAME],
   "app.tag": ["internal · own use", "अंतर्गत · स्वतःच्या वापरासाठी"],
+  "client.back": ["All papers", "सर्व वृत्तपत्रे"],
   "app.skip": ["Skip to the work area", "थेट कामाच्या भागाकडे जा"],
   "app.sidebar": ["Steps and what this paper needs", "पायऱ्या आणि या अंकाला काय लागते"],
   "lang.legend": ["Language", "भाषा"],
